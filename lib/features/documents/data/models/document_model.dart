@@ -4,8 +4,9 @@ class DocumentModel extends Document {
   const DocumentModel({
     required super.id,
     required super.title,
-    required super.type,
     required super.filePath,
+    required super.sizeBytes,
+    required super.pageCount,
     required super.createdAt,
   });
 
@@ -13,11 +14,9 @@ class DocumentModel extends Document {
     return DocumentModel(
       id: map['id'] as String,
       title: map['title'] as String,
-      type: DocumentType.values.firstWhere(
-            (t) => t.name == map['type'],
-        orElse: () => DocumentType.doc,
-      ),
       filePath: map['filePath'] as String,
+      sizeBytes: (map['sizeBytes'] as int?) ?? 0,
+      pageCount: (map['pageCount'] as int?) ?? 1,
       createdAt: DateTime.parse(map['createdAt'] as String),
     );
   }
@@ -26,8 +25,9 @@ class DocumentModel extends Document {
     return {
       'id': id,
       'title': title,
-      'type': type.name,
       'filePath': filePath,
+      'sizeBytes': sizeBytes,
+      'pageCount': pageCount,
       'createdAt': createdAt.toIso8601String(),
     };
   }
@@ -36,8 +36,9 @@ class DocumentModel extends Document {
     return DocumentModel(
       id: document.id,
       title: document.title,
-      type: document.type,
       filePath: document.filePath,
+      sizeBytes: document.sizeBytes,
+      pageCount: document.pageCount,
       createdAt: document.createdAt,
     );
   }

@@ -12,12 +12,12 @@ class DocumentsRepositoryImpl implements DocumentsRepository {
   final DocumentsLocalDataSource _localDataSource;
 
   @override
-  Future<Either<Failure, List<Document>>> getRecentDocuments({int limit = 10}) async {
+  Future<Either<Failure, List<Document>>> getAllDocuments() async {
     try {
-      final result = await _localDataSource.getRecentDocuments(limit: limit);
+      final result = await _localDataSource.getAllDocuments();
       return Right(result);
     } catch (_) {
-      return const Left(CacheFailure('Could not load recent documents.'));
+      return const Left(CacheFailure('Could not load documents.'));
     }
   }
 

@@ -1,18 +1,11 @@
 import 'package:flutter/material.dart';
-import 'app_colors.dart';
 
-/// Single type scale for the app (one theme only — no separate dark variant).
-///
-/// The Typography.svg spec follows the same row layout as Apple's standard
-/// iOS type scale (Large Title → Caption 2, each with a sample line and a
-/// size/weight/line-height caption underneath). The raw SVG text is vector
-/// path data rather than plain text, so exact px/line-height values couldn't
-/// be scraped programmatically — the sizes below use that scale's standard
-/// values. Once you confirm exact px sizes from the design file (or export
-/// tokens from Figma), just update the constants below; every widget in the
-/// app reads through [AppTypography], so nothing else needs to change.
-///
-/// Swap [fontFamily] once real font files are added to pubspec.yaml.
+/// Single type scale for the app. No colors are baked in here anymore —
+/// text color now comes from the active theme (light/dark) via the
+/// nearest DefaultTextStyle, so the same style constant renders correctly
+/// in both modes. Call sites that need an explicit color (most of our
+/// custom widgets do, since they build on colored surfaces) should use
+/// `.copyWith(color: context.colors.textPrimary)` etc.
 abstract class AppTypography {
   AppTypography._();
 
@@ -23,7 +16,6 @@ abstract class AppTypography {
     fontSize: 34,
     height: 41 / 34,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle title1 = TextStyle(
@@ -31,7 +23,6 @@ abstract class AppTypography {
     fontSize: 28,
     height: 34 / 28,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle title2 = TextStyle(
@@ -39,7 +30,6 @@ abstract class AppTypography {
     fontSize: 22,
     height: 28 / 22,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle title3 = TextStyle(
@@ -47,7 +37,6 @@ abstract class AppTypography {
     fontSize: 20,
     height: 25 / 20,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle headline = TextStyle(
@@ -55,7 +44,6 @@ abstract class AppTypography {
     fontSize: 17,
     height: 22 / 17,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle body = TextStyle(
@@ -63,7 +51,6 @@ abstract class AppTypography {
     fontSize: 17,
     height: 22 / 17,
     fontWeight: FontWeight.w400,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle callout = TextStyle(
@@ -71,7 +58,6 @@ abstract class AppTypography {
     fontSize: 16,
     height: 21 / 16,
     fontWeight: FontWeight.w400,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle subhead = TextStyle(
@@ -79,7 +65,6 @@ abstract class AppTypography {
     fontSize: 15,
     height: 20 / 15,
     fontWeight: FontWeight.w400,
-    color: AppColors.textSecondary,
   );
 
   static const TextStyle footnote = TextStyle(
@@ -87,7 +72,6 @@ abstract class AppTypography {
     fontSize: 13,
     height: 18 / 13,
     fontWeight: FontWeight.w400,
-    color: AppColors.textSecondary,
   );
 
   static const TextStyle caption1 = TextStyle(
@@ -95,7 +79,6 @@ abstract class AppTypography {
     fontSize: 12,
     height: 16 / 12,
     fontWeight: FontWeight.w400,
-    color: AppColors.textSecondary,
   );
 
   static const TextStyle caption2 = TextStyle(
@@ -103,12 +86,7 @@ abstract class AppTypography {
     fontSize: 11,
     height: 13 / 11,
     fontWeight: FontWeight.w500,
-    color: AppColors.textSecondary,
   );
-
-  // ---------------------------------------------------------------------
-  // Component-specific helpers
-  // ---------------------------------------------------------------------
 
   static const TextStyle buttonLarge = TextStyle(
     fontFamily: fontFamily,

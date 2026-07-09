@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_color_scheme.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/file_size_formatter.dart';
 import '../../../documents/domain/entities/document.dart';
 
 class DocumentTile extends StatelessWidget {
@@ -10,84 +12,57 @@ class DocumentTile extends StatelessWidget {
   final Document document;
   final VoidCallback onTap;
 
-  Color get _iconBackground {
-    switch (document.type) {
-      case DocumentType.pdf:
-        return AppColors.purple;
-      case DocumentType.image:
-        return AppColors.cyan;
-      case DocumentType.doc:
-        return AppColors.gold;
-    }
-  }
-
-  IconData get _icon {
-    switch (document.type) {
-      case DocumentType.pdf:
-        return Icons.description_outlined;
-      case DocumentType.image:
-        return Icons.image_outlined;
-      case DocumentType.doc:
-        return Icons.insert_drive_file_outlined;
-    }
-  }
-
-  String get _formattedTime {
+  String _formattedMeta() {
     final now = DateTime.now();
     final isToday = now.year == document.createdAt.year &&
         now.month == document.createdAt.month &&
         now.day == document.createdAt.day;
     final hour = document.createdAt.hour.toString().padLeft(2, '0');
     final minute = document.createdAt.minute.toString().padLeft(2, '0');
-    return '${isToday ? 'Today' : '${document.createdAt.month}/${document.createdAt.day}'}  •  $hour : $minute';
+    final datePart = isToday ? 'Today' : '${document.createdAt.month}/${document.createdAt.day}';
+    final pagePart = '${document.pageCount} page${document.pageCount == 1 ? '' : 's'}';
+    return '$datePart  •  $hour:$minute  •  $pagePart  •  ${formatFileSize(document.sizeBytes)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.white.withValues(alpha: 0.06)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: _iconBackground, borderRadius: BorderRadius.circular(AppRadius.sm)),
-            child: Icon(_icon, color: AppColors.white, size: AppSizes.iconMd),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  document.title,
-                  style: AppTypography.headline.copyWith(color: AppColors.white),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(_formattedTime, style: AppTypography.footnote.copyWith(color: AppColors.textSecondary)),
-              ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: context.colors.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: AppColors.purple, borderRadius: BorderRadius.circular(AppRadius.sm)),
+              child: const Icon(Icons.description_outlined, color: AppColors.white, size: AppSizes.iconMd),
             ),
-          ),
-          GestureDetector(
-            onTap: onTap,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    document.title,
+                    style: AppTypography.headline.copyWith(color: context.colors.textPrimary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(_formattedMeta(), style: AppTypography.footnote.copyWith(color: context.colors.textSecondary)),
+                ],
               ),
-              child: const Icon(Icons.arrow_forward, size: AppSizes.iconSm, color: AppColors.white),
             ),
-          ),
-        ],
+            Icon(Icons.chevron_right, color: context.colors.textSecondary, size: AppSizes.iconMd),
+          ],
+        ),
       ),
     );
   }

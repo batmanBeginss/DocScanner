@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:pdfx/pdfx.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/theme/app_color_scheme.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -12,7 +15,6 @@ import '../../domain/usecases/rename_document.dart';
 import '../providers/documents_change_notifier.dart';
 import '../widgets/document_action_sheet.dart';
 import '../widgets/rename_document_dialog.dart';
-import 'package:pdfx/pdfx.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
   const DocumentDetailScreen({super.key, required this.document});
@@ -25,7 +27,14 @@ class DocumentDetailScreen extends StatefulWidget {
 
 class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   late Document _document = widget.document;
+  late final PdfController _pdfController = PdfController(document: PdfDocument.openFile(_document.filePath));
   bool _isBusy = false;
+
+  @override
+  void dispose() {
+    _pdfController.dispose();
+    super.dispose();
+  }
 
   Future<void> _openMenu() async {
     final action = await showDocumentActionSheet(context);
@@ -34,6 +43,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     switch (action) {
       case DocumentAction.share:
         await _share();
+      case DocumentAction.exportPdf:
+        await _exportPdf();
       case DocumentAction.edit:
         await _edit();
       case DocumentAction.delete:
@@ -48,6 +59,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       return;
     }
     await Share.shareXFiles([XFile(_document.filePath)], text: _document.title);
+  }
+
+  Future<void> _exportPdf() async {
+    final file = File(_document.filePath);
+    if (!await file.exists()) {
+      _showSnackBar('File not found on disk.');
+      return;
+    }
+    await Share.shareXFiles([XFile(_document.filePath)], text: 'Export: ${_document.title}', subject: _document.title);
   }
 
   Future<void> _edit() async {
@@ -65,8 +85,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         setState(() => _document = Document(
           id: _document.id,
           title: newTitle,
-          type: _document.type,
           filePath: _document.filePath,
+          sizeBytes: _document.sizeBytes,
+          pageCount: _document.pageCount,
           createdAt: _document.createdAt,
         ));
         sl<DocumentsChangeNotifier>().notifyDocumentsChanged();
@@ -78,17 +99,17 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.black,
+        backgroundColor: context.colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        title: Text('Delete Document?', style: AppTypography.title3.copyWith(color: AppColors.white)),
+        title: Text('Delete Document?', style: AppTypography.title3.copyWith(color: context.colors.textPrimary)),
         content: Text(
           'This will permanently delete "${_document.title}". This can\'t be undone.',
-          style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+          style: AppTypography.body.copyWith(color: context.colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: AppTypography.body.copyWith(color: AppColors.textSecondary)),
+            child: Text('Cancel', style: AppTypography.body.copyWith(color: context.colors.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -118,22 +139,36 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.black),
+      SnackBar(content: Text(message), backgroundColor: context.colors.surface),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.black,
+      backgroundColor: context.colors.background,
       body: SafeArea(
         child: Column(
           children: [
-            _TopBar(title: _document.title, onBack: () => Navigator.of(context).pop(), onMenu: _openMenu),
+            _TopBar(
+              title: _document.title,
+              pageCount: _document.pageCount,
+              onBack: () => Navigator.of(context).pop(),
+              onMenu: _openMenu,
+            ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: _DocumentPreview(document: _document),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 12))],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: PdfView(controller: _pdfController, scrollDirection: Axis.vertical),
+                  ),
+                ),
               ),
             ),
             if (_isBusy)
@@ -149,9 +184,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title, required this.onBack, required this.onMenu});
+  const _TopBar({required this.title, required this.pageCount, required this.onBack, required this.onMenu});
 
   final String title;
+  final int pageCount;
   final VoidCallback onBack;
   final VoidCallback onMenu;
 
@@ -161,143 +197,38 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       child: Row(
         children: [
-          _circleButton(icon: Icons.chevron_left, onTap: onBack),
+          _circleButton(context, icon: Icons.chevron_left, onTap: onBack),
           Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.title2.copyWith(color: AppColors.white, fontWeight: FontWeight.w700),
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.title2.copyWith(color: context.colors.textPrimary, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  '$pageCount page${pageCount == 1 ? '' : 's'}',
+                  style: AppTypography.caption1.copyWith(color: context.colors.textSecondary),
+                ),
+              ],
             ),
           ),
-          _circleButton(icon: Icons.more_horiz, onTap: onMenu),
+          _circleButton(context, icon: Icons.more_horiz, onTap: onMenu),
         ],
       ),
     );
   }
 
-  Widget _circleButton({required IconData icon, required VoidCallback onTap}) {
+  Widget _circleButton(BuildContext context, {required IconData icon, required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 40,
         height: 40,
-        decoration: BoxDecoration(color: AppColors.white.withValues(alpha: 0.08), shape: BoxShape.circle),
-        child: Icon(icon, color: AppColors.white),
-      ),
-    );
-  }
-}
-
-class _DocumentPreview extends StatelessWidget {
-  const _DocumentPreview({required this.document});
-
-  final Document document;
-
-  @override
-  Widget build(BuildContext context) {
-    switch (document.type) {
-      case DocumentType.image:
-        return _ImagePreview(path: document.filePath);
-      case DocumentType.doc:
-        return _TextPreview(path: document.filePath);
-      case DocumentType.pdf:
-        return _PdfPreview(path: document.filePath);
-    }
-  }
-}
-
-class _ImagePreview extends StatelessWidget {
-  const _ImagePreview({required this.path});
-  final String path;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 12))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Image.file(File(path), fit: BoxFit.contain),
-      ),
-    );
-  }
-}
-
-class _TextPreview extends StatelessWidget {
-  const _TextPreview({required this.path});
-  final String path;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<String>(
-      future: File(path).readAsString(),
-      builder: (context, snapshot) {
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 12))],
-          ),
-          child: SingleChildScrollView(
-            child: Text(
-              snapshot.data ?? 'Loading…',
-              style: AppTypography.body.copyWith(color: AppColors.textPrimary),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PdfPreview extends StatefulWidget {
-  const _PdfPreview({required this.path});
-  final String path;
-
-  @override
-  State<_PdfPreview> createState() => _PdfPreviewState();
-}
-
-class _PdfPreviewState extends State<_PdfPreview> {
-  late final PdfController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = PdfController(
-      document: PdfDocument.openFile(widget.path),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.65,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 12))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: PdfView(
-          controller: _controller,
-          scrollDirection: Axis.vertical,
-        ),
+        decoration: BoxDecoration(color: context.colors.surfaceVariant, shape: BoxShape.circle),
+        child: Icon(icon, color: context.colors.textPrimary),
       ),
     );
   }

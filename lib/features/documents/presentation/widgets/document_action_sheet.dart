@@ -3,10 +3,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 
-enum DocumentAction { share, edit, delete }
+enum DocumentAction { share, exportPdf, edit, delete }
 
-/// Shows the Share/Edit/Delete/Cancel action sheet. Returns the chosen
-/// action, or null if dismissed/cancelled.
 Future<DocumentAction?> showDocumentActionSheet(BuildContext context) {
   return showModalBottomSheet<DocumentAction>(
     context: context,
@@ -35,6 +33,8 @@ class _DocumentActionSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _option(context, 'SHARE', DocumentAction.share, color: AppColors.daisyBush),
+                  const Divider(height: 1, color: AppColors.divider),
+                  _option(context, 'EXPORT PDF', DocumentAction.exportPdf, color: AppColors.daisyBush),
                   const Divider(height: 1, color: AppColors.divider),
                   _option(context, 'EDIT', DocumentAction.edit, color: AppColors.daisyBush),
                   const Divider(height: 1, color: AppColors.divider),
