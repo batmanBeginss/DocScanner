@@ -10,7 +10,7 @@ import '../../../documents/domain/entities/document.dart';
 import '../../../documents/domain/usecases/get_all_documents.dart';
 import '../../../documents/presentation/providers/documents_change_notifier.dart';
 import '../../../documents/presentation/screens/document_detail_screen.dart';
-import '../../../documents/presentation/widgets/document_sort_bar.dart';
+import '../widgets/document_sort_bar.dart';
 import '../widgets/document_tile.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -66,8 +66,6 @@ class HomeScreenState extends State<HomeScreen> {
     return sorted;
   }
 
-  void _openScan() => widget.onNavigateToTab(1);
-
   void _openDocumentDetail(Document document) {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => DocumentDetailScreen(document: document)),
@@ -82,6 +80,8 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     final version = context.watch<DocumentsChangeNotifier>().version;
     if (_lastSeenVersion == -1) {
       _lastSeenVersion = version;
@@ -91,87 +91,59 @@ class HomeScreenState extends State<HomeScreen> {
     }
 
     return SafeArea(
-      child: Stack(
-        children: [
-          RefreshIndicator(
-            onRefresh: refresh,
-            color: AppColors.daisyBush,
-            backgroundColor: context.colors.surface,
-            child: FutureBuilder<List<Document>>(
-              future: _documentsFuture,
-              builder: (context, snapshot) {
-                final isLoading = snapshot.connectionState != ConnectionState.done;
-                final documents = _applyFilterAndSort(snapshot.data ?? const []);
+      child: RefreshIndicator(
+        onRefresh: refresh,
+        color: AppColors.daisyBush,
+        backgroundColor: colors.surface,
+        child: FutureBuilder<List<Document>>(
+          future: _documentsFuture,
+          builder: (context, snapshot) {
+            final isLoading = snapshot.connectionState != ConnectionState.done;
+            final documents = _applyFilterAndSort(snapshot.data ?? const []);
 
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 96),
-                  children: [
-                    Text('My Documents', style: AppTypography.title1.copyWith(color: context.colors.textPrimary)),
-                    const SizedBox(height: AppSpacing.md),
-                    DocumentSearchSortBar(
-                      searchController: _searchController,
-                      sortOption: _sortOption,
-                      onSortChanged: (option) => setState(() => _sortOption = option),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    if (isLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                        child: Center(child: CircularProgressIndicator(color: AppColors.daisyBush)),
-                      )
-                    else if (documents.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                        child: Center(
-                          child: Text(
-                            _query.isEmpty ? 'No documents yet — tap + to scan one.' : 'No documents match "$_query".',
-                            style: AppTypography.body.copyWith(color: context.colors.textSecondary),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      )
-                    else
-                      ...documents.map(
-                            (doc) => Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: DocumentTile(document: doc, onTap: () => _openDocumentDetail(doc)),
-                        ),
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
+              children: [
+                Text('My Documents', style: AppTypography.title1.copyWith(color: colors.textPrimary)),
+                const SizedBox(height: AppSpacing.md),
+                DocumentSearchSortBar(
+                  searchController: _searchController,
+                  sortOption: _sortOption,
+                  onSortChanged: (option) => setState(() => _sortOption = option),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Sorted by ${_sortOption.label}',
+                  style: AppTypography.caption1.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                    child: Center(child: CircularProgressIndicator(color: AppColors.daisyBush)),
+                  )
+                else if (documents.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                    child: Center(
+                      child: Text(
+                        _query.isEmpty ? 'No documents yet — tap Scan below to add one.' : 'No documents match "$_query".',
+                        style: AppTypography.body.copyWith(color: colors.textSecondary),
+                        textAlign: TextAlign.center,
                       ),
-                  ],
-                );
-              },
-            ),
-          ),
-          Positioned(
-            right: AppSpacing.md,
-            bottom: AppSpacing.lg,
-            child: _ScanFab(onTap: _openScan),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScanFab extends StatelessWidget {
-  const _ScanFab({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          color: AppColors.daisyBush,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(color: AppColors.daisyBush.withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 6)),
-          ],
+                    ),
+                  )
+                else
+                  ...documents.map(
+                        (doc) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      child: DocumentTile(document: doc, onTap: () => _openDocumentDetail(doc)),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
-        child: const Icon(Icons.add, color: AppColors.white, size: 28),
       ),
     );
   }

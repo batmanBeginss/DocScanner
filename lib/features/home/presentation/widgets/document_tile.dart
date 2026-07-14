@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/file_size_formatter.dart';
+import '../../../../core/widgets/icons/app_icon.dart';
 import '../../../documents/domain/entities/document.dart';
 
 class DocumentTile extends StatelessWidget {
@@ -26,23 +27,30 @@ class DocumentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
-          color: context.colors.surface,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: context.colors.border),
+          border: Border.all(color: colors.border),
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: AppColors.purple, borderRadius: BorderRadius.circular(AppRadius.sm)),
-              child: const Icon(Icons.description_outlined, color: AppColors.white, size: AppSizes.iconMd),
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: AppColors.lightPurple.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Center(
+                child: AppIcon(AppIcons.pdf, size: AppSizes.iconLg, color: AppColors.lightPurple),
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -51,16 +59,19 @@ class DocumentTile extends StatelessWidget {
                 children: [
                   Text(
                     document.title,
-                    style: AppTypography.headline.copyWith(color: context.colors.textPrimary),
+                    style: AppTypography.headline.copyWith(color: colors.textPrimary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
-                  Text(_formattedMeta(), style: AppTypography.footnote.copyWith(color: context.colors.textSecondary)),
+                  Text(_formattedMeta(), style: AppTypography.footnote.copyWith(color: colors.textSecondary)),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: context.colors.textSecondary, size: AppSizes.iconMd),
+            Transform.rotate(
+              angle: 3.14159, // 180° — back.svg (points left) now points right
+              child: AppIcon(AppIcons.back, size: AppSizes.iconMd, color: colors.textSecondary),
+            ),
           ],
         ),
       ),

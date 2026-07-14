@@ -4,19 +4,16 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/theme/app_color_scheme.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../providers/scan_session_provider.dart';
 import '../widgets/crop_corner_overlay.dart';
+import '../widgets/page_indicator_badge.dart';
 import 'capture_screen.dart';
 import 'multi_page_filter_screen.dart';
 
-/// Swipeable multi-page crop editor. Instead of chaining Crop → Filter →
-/// Crop → Filter per page (tedious for multi-page scans), this shows every
-/// captured/imported page in one PageView so the user can crop/rotate/
-/// retake each page by swiping, then confirm the whole batch at once
-/// before moving to a single filter screen.
 class MultiPageCropScreen extends StatefulWidget {
   const MultiPageCropScreen({
     super.key,
@@ -58,7 +55,7 @@ class _MultiPageCropScreenState extends State<MultiPageCropScreen> {
     setState(() => _isProcessing = true);
     try {
       await session.rotatePage(pageId, clockwise: clockwise);
-      _cornersByPageId.remove(pageId); // dimensions may have swapped
+      _cornersByPageId.remove(pageId);
     } catch (_) {
       _showError('Could not rotate the image — try again.');
     } finally {
@@ -144,9 +141,7 @@ class _MultiPageCropScreenState extends State<MultiPageCropScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.black),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -157,39 +152,46 @@ class _MultiPageCropScreenState extends State<MultiPageCropScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final isLast = _currentIndex == widget.pageIds.length - 1;
 
     return Scaffold(
-      backgroundColor: AppColors.black,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.black,
-        foregroundColor: AppColors.white,
+        backgroundColor: colors.background,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
-        title: Text(
-          'Page ${_currentIndex + 1} of ${widget.pageIds.length}',
-          style: AppTypography.title3.copyWith(color: AppColors.white),
-        ),
+        title: Text('Adjust Edges', style: AppTypography.title3.copyWith(color: colors.textPrimary)),
       ),
       body: Column(
         children: [
           Expanded(
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: widget.pageIds.length,
-              onPageChanged: (index) => setState(() => _currentIndex = index),
-              itemBuilder: (context, index) {
-                final session = context.watch<ScanSessionProvider>();
-                final pageId = widget.pageIds[index];
-                final page = session.pageById(pageId);
-                if (page == null) return const SizedBox.shrink();
+            child: Stack(
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  itemCount: widget.pageIds.length,
+                  onPageChanged: (index) => setState(() => _currentIndex = index),
+                  itemBuilder: (context, index) {
+                    final session = context.watch<ScanSessionProvider>();
+                    final pageId = widget.pageIds[index];
+                    final page = session.pageById(pageId);
+                    if (page == null) return const SizedBox.shrink();
 
-                return _CropPageEditor(
-                  key: ValueKey('${page.id}_${page.rawImagePath}'),
-                  imagePath: page.rawImagePath,
-                  corners: _cornersFor(pageId),
-                  onCornersChanged: (updated) => setState(() => _cornersByPageId[pageId] = updated),
-                );
-              },
+                    return _CropPageEditor(
+                      key: ValueKey('${page.id}_${page.rawImagePath}'),
+                      imagePath: page.rawImagePath,
+                      corners: _cornersFor(pageId),
+                      onCornersChanged: (updated) => setState(() => _cornersByPageId[pageId] = updated),
+                    );
+                  },
+                ),
+                Positioned(
+                  top: AppSpacing.md,
+                  left: AppSpacing.md,
+                  child: PageIndicatorBadge(current: _currentIndex + 1, total: widget.pageIds.length),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -273,11 +275,13 @@ class _CropPageEditorState extends State<_CropPageEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     if (_error != null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Text(_error!, textAlign: TextAlign.center, style: AppTypography.body.copyWith(color: AppColors.textSecondary)),
+          child: Text(_error!, textAlign: TextAlign.center, style: AppTypography.body.copyWith(color: colors.textSecondary)),
         ),
       );
     }
@@ -285,33 +289,42 @@ class _CropPageEditorState extends State<_CropPageEditor> {
       return const Center(child: CircularProgressIndicator(color: AppColors.daisyBush));
     }
 
-    return Center(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final imageAspect = _imageSize!.width / _imageSize!.height;
-          var displayWidth = constraints.maxWidth;
-          var displayHeight = displayWidth / imageAspect;
-          if (displayHeight > constraints.maxHeight) {
-            displayHeight = constraints.maxHeight;
-            displayWidth = displayHeight * imageAspect;
-          }
-          final displaySize = Size(displayWidth, displayHeight);
+    // The crop workspace itself stays on a dark backdrop even in light
+    // mode — this is the same convention as the camera view: dragging
+    // corners against a busy light background makes the handles and dim
+    // overlay much harder to see, and every scanner app (including
+    // Google Drive's, CamScanner, etc.) keeps this specific step dark
+    // regardless of app theme.
+    return Container(
+      color: Colors.black,
+      child: Center(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final imageAspect = _imageSize!.width / _imageSize!.height;
+            var displayWidth = constraints.maxWidth;
+            var displayHeight = displayWidth / imageAspect;
+            if (displayHeight > constraints.maxHeight) {
+              displayHeight = constraints.maxHeight;
+              displayWidth = displayHeight * imageAspect;
+            }
+            final displaySize = Size(displayWidth, displayHeight);
 
-          return SizedBox(
-            width: displaySize.width,
-            height: displaySize.height,
-            child: Stack(
-              children: [
-                RawImage(image: _decodedImage, width: displaySize.width, height: displaySize.height, fit: BoxFit.fill),
-                CropCornerOverlay(
-                  corners: widget.corners,
-                  displaySize: displaySize,
-                  onCornersChanged: widget.onCornersChanged,
-                ),
-              ],
-            ),
-          );
-        },
+            return SizedBox(
+              width: displaySize.width,
+              height: displaySize.height,
+              child: Stack(
+                children: [
+                  RawImage(image: _decodedImage, width: displaySize.width, height: displaySize.height, fit: BoxFit.fill),
+                  CropCornerOverlay(
+                    corners: widget.corners,
+                    displaySize: displaySize,
+                    onCornersChanged: widget.onCornersChanged,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -325,6 +338,8 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -333,11 +348,11 @@ class _ActionButton extends StatelessWidget {
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(color: AppColors.white.withValues(alpha: 0.08), shape: BoxShape.circle),
-            child: Icon(icon, color: onTap == null ? AppColors.textDisabled : AppColors.white),
+            decoration: BoxDecoration(color: colors.surfaceVariant, shape: BoxShape.circle),
+            child: Icon(icon, color: onTap == null ? colors.textDisabled : colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.xxs),
-          Text(label, style: AppTypography.caption1.copyWith(color: AppColors.textSecondary)),
+          Text(label, style: AppTypography.caption1.copyWith(color: colors.textSecondary)),
         ],
       ),
     );

@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_color_scheme.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_dimens.dart';
+import '../icons/app_icon.dart';
 
+/// Floating rectangular nav bar (moderate corner radius, not a pill) with
+/// a soft brand-color shadow. Theme-reactive — surface/border adapt to
+/// light/dark, only the center Scan button stays fixed brand-blue in both
+/// modes. The center button is deliberately larger than Home/Settings.
 class AppBottomTabBar extends StatelessWidget {
   const AppBottomTabBar({
     super.key,
@@ -16,13 +22,15 @@ class AppBottomTabBar extends StatelessWidget {
   final VoidCallback onScanTap;
   final VoidCallback onSettingsTap;
 
-  static const double _barHeight = 64;
-  static const double _scanButtonSize = 64;
+  static const double _barHeight = 60;
+  static const double _scanButtonSize = 73;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
       child: SizedBox(
         height: _barHeight + (_scanButtonSize - _barHeight) / 2,
         child: Stack(
@@ -32,20 +40,34 @@ class AppBottomTabBar extends StatelessWidget {
             Container(
               height: _barHeight,
               decoration: BoxDecoration(
-                color: AppColors.black,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: colors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.daisyBush.withValues(alpha: 0.22),
+                    blurRadius: 24,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 10),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _NavIcon(
-                    icon: Icons.home_rounded,
+                    assetName: AppIcons.home,
                     isSelected: currentIndex == 0,
                     onTap: onHomeTap,
                   ),
-                  const SizedBox(width: _scanButtonSize),
+                  const SizedBox(width: _scanButtonSize), // reserve space for the center button
                   _NavIcon(
-                    icon: Icons.settings_outlined,
+                    assetName: AppIcons.settings,
                     isSelected: currentIndex == 2,
                     onTap: onSettingsTap,
                   ),
@@ -64,23 +86,25 @@ class AppBottomTabBar extends StatelessWidget {
 }
 
 class _NavIcon extends StatelessWidget {
-  const _NavIcon({required this.icon, required this.isSelected, required this.onTap});
+  const _NavIcon({required this.assetName, required this.isSelected, required this.onTap});
 
-  final IconData icon;
+  final String assetName;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Icon(
-          icon,
+        child: AppIcon(
+          assetName,
           size: AppSizes.iconLg,
-          color: isSelected ? AppColors.white : AppColors.textSecondary,
+          color: isSelected ? AppColors.daisyBush : colors.textSecondary,
         ),
       ),
     );
@@ -101,19 +125,18 @@ class _ScanButton extends StatelessWidget {
         height: AppBottomTabBar._scanButtonSize,
         decoration: BoxDecoration(
           color: AppColors.daisyBush,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           boxShadow: [
             BoxShadow(
-              color: AppColors.daisyBush.withValues(alpha: 0.45),
+              color: AppColors.daisyBush.withValues(alpha: 0.5),
               blurRadius: 20,
+              spreadRadius: -2,
               offset: const Offset(0, 8),
             ),
           ],
         ),
-        child: const Icon(
-          Icons.document_scanner_outlined,
-          size: AppSizes.iconLg,
-          color: AppColors.white,
+        child: Center(
+          child: AppIcon(AppIcons.scanIcon, size: AppSizes.iconLg + 8, color: AppColors.white),
         ),
       ),
     );

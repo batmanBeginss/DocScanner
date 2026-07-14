@@ -9,6 +9,7 @@ import '../../../../core/theme/app_color_scheme.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/icons/app_icon.dart';
 import '../../domain/entities/document.dart';
 import '../../domain/usecases/delete_document.dart';
 import '../../domain/usecases/rename_document.dart';
@@ -27,7 +28,9 @@ class DocumentDetailScreen extends StatefulWidget {
 
 class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   late Document _document = widget.document;
-  late final PdfController _pdfController = PdfController(document: PdfDocument.openFile(_document.filePath));
+  late final PdfControllerPinch _pdfController = PdfControllerPinch(document: PdfDocument.openFile(_document.filePath));
+  int _currentPage = 1;
+  int _totalPages = 1;
   bool _isBusy = false;
 
   @override
@@ -41,14 +44,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (action == null || !mounted) return;
 
     switch (action) {
-      case DocumentAction.share:
-        await _share();
       case DocumentAction.exportPdf:
         await _exportPdf();
       case DocumentAction.edit:
         await _edit();
       case DocumentAction.delete:
         await _delete();
+      case DocumentAction.share:
+        await _exportPdf();
     }
   }
 
@@ -96,20 +99,21 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 
   Future<void> _delete() async {
+    final colors = context.colors;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: context.colors.surface,
+        backgroundColor: colors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        title: Text('Delete Document?', style: AppTypography.title3.copyWith(color: context.colors.textPrimary)),
+        title: Text('Delete Document?', style: AppTypography.title3.copyWith(color: colors.textPrimary)),
         content: Text(
           'This will permanently delete "${_document.title}". This can\'t be undone.',
-          style: AppTypography.body.copyWith(color: context.colors.textSecondary),
+          style: AppTypography.body.copyWith(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: AppTypography.body.copyWith(color: context.colors.textSecondary)),
+            child: Text('Cancel', style: AppTypography.body.copyWith(color: colors.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -138,43 +142,67 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: context.colors.surface),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Scaffold(
-      backgroundColor: context.colors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            _TopBar(
-              title: _document.title,
-              pageCount: _document.pageCount,
-              onBack: () => Navigator.of(context).pop(),
-              onMenu: _openMenu,
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 12))],
+            Column(
+              children: [
+                _TopBar(
+                  title: _document.title,
+                  onBack: () => Navigator.of(context).pop(),
+                  onMenu: _openMenu,
+                ),
+                Expanded(
+                  // Full available space — no padding/card chrome around
+                  // the PDF, per feedback.
+                  child: PdfViewPinch(
+                    controller: _pdfController,
+                    onDocumentLoaded: (doc) => setState(() => _totalPages = doc.pagesCount),
+                    onPageChanged: (page) => setState(() => _currentPage = page),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: PdfView(controller: _pdfController, scrollDirection: Axis.vertical),
+                ),
+                // Reserve space so the floating page counter never covers
+                // the last row of content.
+                const SizedBox(height: AppSpacing.xxl),
+              ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: AppSpacing.md,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: colors.border),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 12, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: Text(
+                    '$_currentPage/$_totalPages',
+                    style: AppTypography.footnote.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
             ),
             if (_isBusy)
-              const Padding(
-                padding: EdgeInsets.only(bottom: AppSpacing.lg),
-                child: CircularProgressIndicator(color: AppColors.daisyBush),
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  child: const Center(child: CircularProgressIndicator(color: AppColors.daisyBush)),
+                ),
               ),
           ],
         ),
@@ -184,51 +212,48 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title, required this.pageCount, required this.onBack, required this.onMenu});
+  const _TopBar({required this.title, required this.onBack, required this.onMenu});
 
   final String title;
-  final int pageCount;
   final VoidCallback onBack;
   final VoidCallback onMenu;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       child: Row(
         children: [
-          _circleButton(context, icon: Icons.chevron_left, onTap: onBack),
-          Expanded(
-            child: Column(
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.title2.copyWith(color: context.colors.textPrimary, fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  '$pageCount page${pageCount == 1 ? '' : 's'}',
-                  style: AppTypography.caption1.copyWith(color: context.colors.textSecondary),
-                ),
-              ],
+          GestureDetector(
+            onTap: onBack,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: colors.surfaceVariant, shape: BoxShape.circle),
+              child: Center(child: AppIcon(AppIcons.back, size: AppSizes.iconMd, color: colors.textPrimary)),
             ),
           ),
-          _circleButton(context, icon: Icons.more_horiz, onTap: onMenu),
+          Expanded(
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.title2.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w700),
+            ),
+          ),
+          GestureDetector(
+            onTap: onMenu,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: colors.surfaceVariant, shape: BoxShape.circle),
+              child: Icon(Icons.more_horiz, color: colors.textPrimary),
+            ),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _circleButton(BuildContext context, {required IconData icon, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: context.colors.surfaceVariant, shape: BoxShape.circle),
-        child: Icon(icon, color: context.colors.textPrimary),
       ),
     );
   }

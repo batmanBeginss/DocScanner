@@ -3,6 +3,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/icons/app_icon.dart';
 
 class ViewfinderCorners extends StatelessWidget {
   const ViewfinderCorners({super.key});
@@ -63,15 +64,15 @@ class ShutterButton extends StatelessWidget {
         ),
         child: isCapturing
             ? const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: AppColors.white, strokeWidth: 2))
-            : const Icon(Icons.camera_alt, color: AppColors.white, size: 32),
+            : Center(child: AppIcon(AppIcons.camera, size: 32, color: AppColors.white)),
       ),
     );
   }
 }
 
 class CameraBottomAction extends StatelessWidget {
-  const CameraBottomAction({super.key, required this.icon, required this.label, required this.onTap});
-  final IconData icon;
+  const CameraBottomAction({super.key, required this.iconAsset, required this.label, required this.onTap});
+  final String iconAsset;
   final String label;
   final VoidCallback onTap;
 
@@ -86,7 +87,7 @@ class CameraBottomAction extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(AppRadius.md)),
-            child: Icon(icon, color: AppColors.white, size: AppSizes.iconMd),
+            child: Center(child: AppIcon(iconAsset, size: AppSizes.iconMd, color: AppColors.white)),
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text(label, style: AppTypography.caption1.copyWith(color: AppColors.white)),

@@ -10,6 +10,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/router/route_observer.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../data/image_processing_service.dart';
 import '../providers/scan_session_provider.dart';
@@ -226,7 +227,13 @@ class _CaptureScreenState extends State<CaptureScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Material (not a bare Container) — this screen gets pushed as its
+    // own route for Add Page/Retake, with no Scaffold above it in that
+    // case, so it needs to provide its own Material ancestor. Without
+    // this, Text widgets fall back to Flutter's "missing Material" debug
+    // style — yellow, underlined — which is exactly the bug reported on
+    // the Retake screen.
+    return Material(
       color: AppColors.black,
       child: SafeArea(
         child: switch (_state) {
@@ -259,6 +266,7 @@ class _CaptureScreenState extends State<CaptureScreen> with SingleTickerProvider
       ),
     );
   }
+
 }
 
 class _CameraReadyView extends StatelessWidget {
@@ -385,7 +393,7 @@ class _CameraReadyView extends StatelessWidget {
                   else
                     const SizedBox(width: 48),
                   ShutterButton(isCapturing: isCapturing, onTap: onCapture),
-                  CameraBottomAction(icon: Icons.close, label: 'Cancel', onTap: onCancel),
+                  _CancelAction(onTap: onCancel),
                 ],
               ),
               if (!isRetakeMode && pendingPageIds.isNotEmpty) ...[
@@ -451,6 +459,58 @@ class _CameraReadyView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CancelAction extends StatelessWidget {
+  const _CancelAction({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(AppRadius.md)),
+            child: const Icon(Icons.close, color: AppColors.white, size: AppSizes.iconMd),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text('Cancel', style: AppTypography.caption1.copyWith(color: AppColors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+class CameraBottomAction extends StatelessWidget {
+  const CameraBottomAction({super.key, required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(AppRadius.md)),
+            child: Icon(icon, color: AppColors.white, size: AppSizes.iconMd),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(label, style: AppTypography.caption1.copyWith(color: AppColors.white)),
+        ],
+      ),
     );
   }
 }

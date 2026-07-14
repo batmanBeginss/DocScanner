@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_color_scheme.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_dimens.dart';
+import '../icons/app_icon.dart';
 import '../../theme/app_typography.dart';
 
-/// Text field styled after the dark "card" input shown in Components.png
-/// (label above, dark rounded field below). Covers the Email and Password
-/// variants — Password adds a visibility toggle automatically.
+/// Text field styled after the "card" input from Components.png — label
+/// above, rounded field below. Fully theme-reactive: dark surface + white
+/// text in dark mode, light surface + dark text in light mode.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -35,23 +37,20 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label,
-          style: AppTypography.footnote.copyWith(color: AppColors.textSecondary),
-        ),
+        Text(widget.label, style: AppTypography.footnote.copyWith(color: colors.textSecondary)),
         const SizedBox(height: AppSpacing.xs),
         Container(
           height: AppSizes.inputField,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
-            color: AppColors.black,
+            color: colors.surfaceVariant,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: widget.errorText != null
-                ? Border.all(color: AppColors.error, width: 1.5)
-                : null,
+            border: widget.errorText != null ? Border.all(color: AppColors.error, width: 1.5) : null,
           ),
           child: Row(
             children: [
@@ -61,13 +60,13 @@ class _AppTextFieldState extends State<AppTextField> {
                   obscureText: widget.isPassword && _obscure,
                   keyboardType: widget.keyboardType,
                   onChanged: widget.onChanged,
-                  style: AppTypography.body.copyWith(color: AppColors.white),
+                  style: AppTypography.body.copyWith(color: colors.textPrimary),
                   cursorColor: AppColors.daisyBush,
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     isCollapsed: true,
                     hintText: widget.hintText ?? 'Enter your ${widget.label.toLowerCase()}',
-                    hintStyle: AppTypography.body.copyWith(color: AppColors.textSecondary),
+                    hintStyle: AppTypography.body.copyWith(color: colors.textSecondary),
                   ),
                 ),
               ),
@@ -77,7 +76,7 @@ class _AppTextFieldState extends State<AppTextField> {
                   child: Icon(
                     _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                     size: AppSizes.iconMd,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
             ],
@@ -85,23 +84,16 @@ class _AppTextFieldState extends State<AppTextField> {
         ),
         if (widget.errorText != null) ...[
           const SizedBox(height: AppSpacing.xxs),
-          Text(
-            widget.errorText!,
-            style: AppTypography.caption1.copyWith(color: AppColors.error),
-          ),
+          Text(widget.errorText!, style: AppTypography.caption1.copyWith(color: AppColors.error)),
         ],
       ],
     );
   }
 }
 
-/// A 6-digit OTP input matching the boxed-cell style in Components.png.
+/// A 6-digit OTP input, theme-reactive.
 class AppOtpField extends StatefulWidget {
-  const AppOtpField({
-    super.key,
-    this.length = 6,
-    required this.onCompleted,
-  });
+  const AppOtpField({super.key, this.length = 6, required this.onCompleted});
 
   final int length;
   final ValueChanged<String> onCompleted;
@@ -111,8 +103,7 @@ class AppOtpField extends StatefulWidget {
 }
 
 class _AppOtpFieldState extends State<AppOtpField> {
-  late final List<TextEditingController> _controllers =
-      List.generate(widget.length, (_) => TextEditingController());
+  late final List<TextEditingController> _controllers = List.generate(widget.length, (_) => TextEditingController());
   late final List<FocusNode> _nodes = List.generate(widget.length, (_) => FocusNode());
 
   @override
@@ -138,12 +129,11 @@ class _AppOtpFieldState extends State<AppOtpField> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.black,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
+      decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(AppRadius.md)),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: List.generate(widget.length, (index) {
@@ -156,11 +146,8 @@ class _AppOtpFieldState extends State<AppOtpField> {
               maxLength: 1,
               textAlign: TextAlign.center,
               keyboardType: TextInputType.number,
-              style: AppTypography.headline.copyWith(color: AppColors.white),
-              decoration: const InputDecoration(
-                counterText: '',
-                border: InputBorder.none,
-              ),
+              style: AppTypography.headline.copyWith(color: colors.textPrimary),
+              decoration: const InputDecoration(counterText: '', border: InputBorder.none),
               onChanged: (v) => _onChanged(index, v),
             ),
           );
@@ -170,8 +157,10 @@ class _AppOtpFieldState extends State<AppOtpField> {
   }
 }
 
-/// Search field variant matching the light card + trailing filter icon
-/// shown in Components.png.
+/// Search field, theme-reactive surface/border/text — but the leading and
+/// trailing icons render in their own native SVG colors (no colorFilter
+/// tint applied), since they're multi-color assets and forcing a
+/// single-tone theme color onto them would flatten the artwork.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
@@ -186,34 +175,41 @@ class AppSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Container(
       height: AppSizes.inputField,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search, size: AppSizes.iconMd, color: AppColors.textSecondary),
+          AppIcon(AppIcons.search, size: AppSizes.iconMd, color: colors.textSecondary),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: TextField(
               controller: controller,
-              style: AppTypography.body,
+              style: AppTypography.body.copyWith(color: colors.textPrimary),
+              cursorColor: AppColors.daisyBush,
               decoration: InputDecoration(
                 border: InputBorder.none,
                 isCollapsed: true,
                 hintText: hintText,
-                hintStyle: AppTypography.body.copyWith(color: AppColors.textSecondary),
+                hintStyle: AppTypography.body.copyWith(color: colors.textSecondary),
               ),
             ),
           ),
-          GestureDetector(
-            onTap: onFilterTap,
-            child: const Icon(Icons.tune, size: AppSizes.iconMd, color: AppColors.textSecondary),
-          ),
+          if (onFilterTap != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            GestureDetector(
+              onTap: onFilterTap,
+              behavior: HitTestBehavior.opaque,
+              child: AppIcon(AppIcons.filter, size: AppSizes.iconMd, color: colors.textSecondary),
+            ),
+          ],
         ],
       ),
     );

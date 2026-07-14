@@ -1,17 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/theme/app_color_scheme.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/scan_page.dart';
 import '../providers/scan_session_provider.dart';
+import '../widgets/page_indicator_badge.dart';
 import 'pages_overview_screen.dart';
 
-/// Single filter screen for the whole batch. Swipe between pages to
-/// preview each one; tapping a filter chip applies it to the CURRENT page
-/// only (live preview); "Apply to All Pages" propagates the current
-/// page's chosen filter to every page in this batch.
 class MultiPageFilterScreen extends StatefulWidget {
   const MultiPageFilterScreen({
     super.key,
@@ -64,17 +62,12 @@ class _MultiPageFilterScreenState extends State<MultiPageFilterScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.black),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _done() {
     final session = context.read<ScanSessionProvider>();
     if (widget.isAddPageMode) {
-      // Pops every Capture/MultiPageCrop/MultiPageFilter screen this batch
-      // pushed, revealing the ORIGINAL PagesOverviewScreen underneath —
-      // it's watching the session reactively, so it refreshes on its own.
       Navigator.of(context).popUntil((route) => route.settings.name == PagesOverviewScreen.routeName);
     } else {
       Navigator.of(context).pushReplacement(
@@ -97,25 +90,22 @@ class _MultiPageFilterScreenState extends State<MultiPageFilterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final session = context.watch<ScanSessionProvider>();
     final currentPage = session.pageById(widget.pageIds[_currentIndex]);
 
     return Scaffold(
-      backgroundColor: AppColors.black,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.black,
-        foregroundColor: AppColors.white,
+        backgroundColor: colors.background,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
-        title: Text(
-          'Filters — Page ${_currentIndex + 1} of ${widget.pageIds.length}',
-          style: AppTypography.title3.copyWith(color: AppColors.white),
-        ),
+        title: Text('Choose Filter', style: AppTypography.title3.copyWith(color: colors.textPrimary)),
       ),
       body: Column(
         children: [
           Expanded(
             child: Stack(
-              alignment: Alignment.center,
               children: [
                 PageView.builder(
                   controller: _pageController,
@@ -133,7 +123,12 @@ class _MultiPageFilterScreenState extends State<MultiPageFilterScreen> {
                     );
                   },
                 ),
-                if (_isApplying) const CircularProgressIndicator(color: AppColors.daisyBush),
+                Positioned(
+                  top: AppSpacing.md,
+                  left: AppSpacing.md,
+                  child: PageIndicatorBadge(current: _currentIndex + 1, total: widget.pageIds.length),
+                ),
+                if (_isApplying) const Center(child: CircularProgressIndicator(color: AppColors.daisyBush)),
               ],
             ),
           ),
@@ -156,13 +151,13 @@ class _MultiPageFilterScreenState extends State<MultiPageFilterScreen> {
                           height: 56,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: isSelected ? AppColors.daisyBush : AppColors.white.withValues(alpha: 0.15), width: 2),
-                            color: AppColors.white.withValues(alpha: 0.06),
+                            border: Border.all(color: isSelected ? AppColors.daisyBush : colors.border, width: 2),
+                            color: isSelected ? AppColors.daisyBush.withValues(alpha: 0.1) : colors.surfaceVariant,
                           ),
-                          child: Icon(_iconFor(filter), color: isSelected ? AppColors.daisyBush : AppColors.textSecondary),
+                          child: Icon(_iconFor(filter), color: isSelected ? AppColors.daisyBush : colors.textSecondary),
                         ),
                         const SizedBox(height: AppSpacing.xxs),
-                        Text(filter.label, style: AppTypography.caption2.copyWith(color: isSelected ? AppColors.white : AppColors.textSecondary)),
+                        Text(filter.label, style: AppTypography.caption2.copyWith(color: isSelected ? colors.textPrimary : colors.textSecondary)),
                       ],
                     ),
                   ),
@@ -178,11 +173,11 @@ class _MultiPageFilterScreenState extends State<MultiPageFilterScreen> {
                 child: OutlinedButton(
                   onPressed: _isApplying ? null : _applyToAll,
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
+                    side: BorderSide(color: colors.border),
                     padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
                   ),
-                  child: Text('Apply to All Pages', style: AppTypography.buttonMedium.copyWith(color: AppColors.white)),
+                  child: Text('Apply to All Pages', style: AppTypography.buttonMedium.copyWith(color: colors.textPrimary)),
                 ),
               ),
             ),

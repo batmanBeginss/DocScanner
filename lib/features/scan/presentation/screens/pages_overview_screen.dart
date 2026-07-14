@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/theme/app_color_scheme.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -14,9 +15,6 @@ class PagesOverviewScreen extends StatefulWidget {
   const PagesOverviewScreen({super.key, required this.onSessionComplete});
 
   final VoidCallback onSessionComplete;
-
-  /// Used by FilterScreen's popUntil to return here after an "+ Add Page"
-  /// or "Retake" batch finishes, instead of pushing a duplicate instance.
   static const String routeName = 'scan/pages_overview';
 
   @override
@@ -62,8 +60,6 @@ class _PagesOverviewScreenState extends State<PagesOverviewScreen> {
 
     if (captured != true || !mounted) return;
 
-    // Let the user re-crop the freshly retaken photo, same as any other
-    // page — MultiPageCropScreen handles a single-item batch fine.
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ChangeNotifierProvider.value(
@@ -99,19 +95,20 @@ class _PagesOverviewScreenState extends State<PagesOverviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final session = context.watch<ScanSessionProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.black,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.black,
-        foregroundColor: AppColors.white,
+        backgroundColor: colors.background,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
-        title: Text('${session.pageCount} Page${session.pageCount == 1 ? '' : 's'}', style: AppTypography.title3.copyWith(color: AppColors.white)),
+        title: Text('${session.pageCount} Page${session.pageCount == 1 ? '' : 's'}', style: AppTypography.title3.copyWith(color: colors.textPrimary)),
       ),
       body: session.isEmpty
           ? Center(
-        child: Text('No pages yet', style: AppTypography.body.copyWith(color: AppColors.textSecondary)),
+        child: Text('No pages yet', style: AppTypography.body.copyWith(color: colors.textSecondary)),
       )
           : ReorderableListView.builder(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -138,11 +135,11 @@ class _PagesOverviewScreenState extends State<PagesOverviewScreen> {
                 child: OutlinedButton(
                   onPressed: _addAnotherPage,
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
+                    side: BorderSide(color: colors.border),
                     padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
                   ),
-                  child: Text('+ Add Page', style: AppTypography.buttonMedium.copyWith(color: AppColors.white)),
+                  child: Text('+ Add Page', style: AppTypography.buttonMedium.copyWith(color: colors.textPrimary)),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -183,22 +180,24 @@ class _PageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Container(
       key: key,
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.white.withValues(alpha: 0.04),
+        color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         children: [
           ReorderableDragStartListener(
             index: index,
-            child: const Padding(
-              padding: EdgeInsets.only(right: AppSpacing.xs),
-              child: Icon(Icons.drag_handle, color: AppColors.textSecondary),
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: Icon(Icons.drag_handle, color: colors.textSecondary),
             ),
           ),
           ClipRRect(
@@ -207,10 +206,10 @@ class _PageCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text('Page ${index + 1}', style: AppTypography.headline.copyWith(color: AppColors.white)),
+            child: Text('Page ${index + 1}', style: AppTypography.headline.copyWith(color: colors.textPrimary)),
           ),
-          IconButton(onPressed: onRetake, icon: const Icon(Icons.camera_alt_outlined, color: AppColors.textSecondary), tooltip: 'Retake'),
-          IconButton(onPressed: onRotate, icon: const Icon(Icons.rotate_right, color: AppColors.textSecondary), tooltip: 'Rotate'),
+          IconButton(onPressed: onRetake, icon: Icon(Icons.camera_alt_outlined, color: colors.textSecondary), tooltip: 'Retake'),
+          IconButton(onPressed: onRotate, icon: Icon(Icons.rotate_right, color: colors.textSecondary), tooltip: 'Rotate'),
           IconButton(onPressed: onRemove, icon: const Icon(Icons.delete_outline, color: AppColors.pink), tooltip: 'Delete'),
         ],
       ),
